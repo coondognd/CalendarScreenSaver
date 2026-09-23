@@ -16,6 +16,7 @@ SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
 CALENDARS = [
   'vif30abvsi70du85dvn3pd5tec@group.calendar.google.com', # Family
   'gsp4pcvtl33ug6rs0kb6liv03jvn3p43@import.calendar.google.com', #CHHS
+  '60hjrt5s7t61v9ngpe6ddcmu54@group.calendar.google.com', # Darren Calendar
   'ncaaf_-m-04ls81_%4eotre+%44ame+%46ighting+%49rish+football#sports@group.v.calendar.google.com' # ND Football
   ]
 
@@ -128,8 +129,14 @@ def main():
       start = event["start"].get("dateTime", event["start"].get("date"))
       isoStart = start.replace(":00Z", ":00-00:00")
       cleaned_event_name = cleanup_event_name(event["summary"])
+      time_prefix = ""
+      if "dateTime" in event["start"]:
+        start_time = datetime.datetime.fromisoformat(start.replace("Z", "+00:00"))
+        time_prefix = f"({start_time.strftime('%I').lstrip('0')}"
+        if start_time.minute:
+          time_prefix += f":{start_time.minute:02d}"
       if start.startswith(relevant_date): 
-        event_str += cleaned_event_name + "\n"
+        event_str += f"{time_prefix}{start_time.strftime('%p').lower()[0]}) {cleaned_event_name}" + "\n"
       if isoStart not in events_by_day:
         events_by_day[isoStart] = []
       events_by_day[isoStart].append(cleaned_event_name)
