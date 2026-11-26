@@ -135,8 +135,9 @@ def main():
         time_prefix = f"({start_time.strftime('%I').lstrip('0')}"
         if start_time.minute:
           time_prefix += f":{start_time.minute:02d}"
+        time_prefix += f" {start_time.strftime('%p').lower()}) "
       if start.startswith(relevant_date): 
-        event_str += f"{time_prefix}{start_time.strftime('%p').lower()[0]}) {cleaned_event_name}" + "\n"
+        event_str += f"{time_prefix}{cleaned_event_name}" + "\n"
       if isoStart not in events_by_day:
         events_by_day[isoStart] = []
       events_by_day[isoStart].append(cleaned_event_name)
