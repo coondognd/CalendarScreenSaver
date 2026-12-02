@@ -9,8 +9,11 @@ const CFG = {
   nightStart: 21, nightEnd: 6, // dark theme from 9 pm to 6 am
   eveningStart: 18,           // after 6 pm the home view is Tomorrow
   monthsBack: 6, monthsFwd: 6,
+  monthRows: 4,               // weeks visible at once in Month view (fewer = taller days)
+  maxChips: 4,                // events shown per day before "+N more"
   homeView: null,             // null = Today (Tomorrow in the evening); or force a view name
 };
+const MONTH_ROWS = CFG.monthRows, MAX_CHIPS = CFG.maxChips;
 const params = new URLSearchParams(location.search);
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -199,7 +202,7 @@ function renderMonth(v) {
     h += '<div class="wk">';
     for (let i = 0; i < 7; i++) {
       const d = addDays(state.range.start, w * 7 + i), k = keyOf(d);
-      const list = eventsOn(k), shown = list.length > 3 ? 2 : list.length;
+      const list = eventsOn(k), shown = list.length > MAX_CHIPS ? MAX_CHIPS - 1 : list.length;
       const label = d.getDate() === 1 ? `${MONTHS[d.getMonth()].slice(0, 3)} 1` : d.getDate();
       const wx = state.weather.get(k);
       h += `<div class="cell${d.getMonth() % 2 ? ' alt' : ''}" data-k="${k}"><div class="ch-head"><span class="dn${k === state.today ? ' today' : ''}">${label}</span>${wx ? `<span class="wx">${weatherIcon(wx)}</span>` : ''}</div>`;
@@ -214,7 +217,7 @@ function renderMonth(v) {
   }
   v.innerHTML = h + '</div>';
   const sc = scroller();
-  sc.style.setProperty('--rowh', sc.clientHeight / 5 + 'px');
+  sc.style.setProperty('--rowh', sc.clientHeight / MONTH_ROWS + 'px');
 }
 
 // ---------------------------------------------------------- scrolling / title
@@ -222,7 +225,7 @@ function scrollToToday(sc, smooth) {
   const behavior = smooth ? 'smooth' : 'auto';
   const i = weekdayIndexOf(new Date());
   if (state.view === 'month') {
-    const rowH = sc.clientHeight / 5;
+    const rowH = sc.clientHeight / MONTH_ROWS;
     sc.scrollTo({ top: Math.max(0, Math.floor(i / 7) - 1) * rowH, behavior });
   } else if (state.view === 'week') {
     sc.scrollTo({ left: i * (sc.clientWidth / 5.5), behavior });
@@ -244,8 +247,8 @@ function updateTitle() {
     t1.textContent = a.getMonth() === b.getMonth() ? `${mo(a)} ${a.getDate()} – ${b.getDate()}` : `${mo(a)} ${a.getDate()} – ${mo(b)} ${b.getDate()}`;
     t2.textContent = `${a.getFullYear()}`;
   } else if (state.view === 'month' && sc && state.loaded) {
-    const rowH = sc.clientHeight / 5;
-    const row = Math.max(0, Math.floor((sc.scrollTop + sc.clientHeight / 2) / rowH));
+    const rowH = sc.clientHeight / MONTH_ROWS;
+    const row =Math.max(0, Math.floor((sc.scrollTop + sc.clientHeight / 2) / rowH));
     const d = addDays(state.range.start, row * 7 + 3);
     t1.textContent = MONTHS[d.getMonth()];
     t2.textContent = `${d.getFullYear()}`;
