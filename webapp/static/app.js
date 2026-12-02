@@ -182,7 +182,8 @@ function renderWeek(v) {
   const today = state.today;
   for (let i = 0; i < total; i++) {
     const d = addDays(state.range.start, i), k = keyOf(d);
-    h += `<div class="wcol${d.getMonth() % 2 ? ' alt' : ''}" data-k="${k}"><div class="wh"><small>${DAYS[d.getDay()].slice(0, 3)}</small><i class="${k === today ? 'today' : ''}">${d.getDate()}</i><em>${d.getDate() === 1 ? MONTHS[d.getMonth()] : ''}</em></div>`;
+    const wx = state.weather.get(k);
+    h += `<div class="wcol${d.getMonth() % 2 ? ' alt' : ''}" data-k="${k}"><div class="wh">${wx ? `<span class="wx">${weatherIcon(wx)}</span>` : ''}<small>${DAYS[d.getDay()].slice(0, 3)}</small><i class="${k === today ? 'today' : ''}">${d.getDate()}</i><em>${d.getDate() === 1 ? MONTHS[d.getMonth()] : ''}</em></div>`;
     for (const e of eventsOn(k)) {
       h += `<div class="card" style="${paint(e)}"><small>${esc(e.allDay ? 'All day' : e.range)}</small><span>${esc(e.title)}</span></div>`;
     }

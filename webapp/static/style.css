@@ -90,6 +90,7 @@ header {
 .wh { position: sticky; top: 0; z-index: 1; background: inherit; text-align: center;
   padding: .7rem 0 .6rem; margin-bottom: .5rem; }
 .wcol { background: var(--bg); } .wcol.alt { background: var(--alt); }
+.wh .wx { position: absolute; top: .6rem; right: .2rem; width: 3.8rem; height: 3.8rem; margin: 0; }
 .wh small { display: block; font-size: 1.6rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .wh i { display: block; font-style: normal; font-size: 3.4rem; font-weight: 600;
   width: 5rem; height: 5rem; line-height: 5rem; margin: .1rem auto 0; border-radius: 2.5rem; }
