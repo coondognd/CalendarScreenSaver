@@ -25,6 +25,12 @@ from flask import Flask, jsonify, request, send_from_directory
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
 
+try:  # read WEATHER_LAT etc. from the same .env the other scripts use
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env")
+except ImportError:
+    pass
+
 HOST = os.environ.get("CALENDAR_UI_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CALENDAR_UI_PORT", "8124"))
 TOKEN_FILE = Path(os.environ.get("TOKEN_FILE", ROOT / "token.json"))

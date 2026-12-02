@@ -27,16 +27,21 @@ get_calendar_events.py (read-only).
 ) Run for real (needs token.json): calendar/bin/python webapp/app.py
 ) Point the kiosk browser at it (instead of calendar.google.com):
      chromium-browser --kiosk --noerrdialogs --disable-infobars http://localhost:8124
-) Start the server at login, e.g. in the same autostart as the browser:
-     cd ~/CalendarScreenSaver && ./calendar/bin/python webapp/app.py
+) Start the server at login with the systemd user service (no sudo needed):
+     mkdir -p ~/.config/systemd/user && cp webapp/calendar-ui.service ~/.config/systemd/user/
+     systemctl --user daemon-reload && systemctl --user enable --now calendar-ui
+     (logs: journalctl --user -u calendar-ui)
+) The Pi's autostart is ~/.config/lxsession/LXDE-pi/autostart (a copy of
+   /etc/xdg/lxsession/LXDE-pi/autostart, which it replaces); its Chromium line is:
+     @chromium-browser --start-fullscreen http://localhost:8124
 
 Weather icons: the month view shows a 10-day forecast icon on each day (and the
 high/low in the day popup). Data comes from Open-Meteo (free, no API key); only
-your latitude/longitude are sent. Turn it on by adding to .env (and export them
-in whatever starts the server):
-     export WEATHER_LAT=40.71
-     export WEATHER_LON=-74.00
-     export WEATHER_UNITS=fahrenheit     # or celsius
+your latitude/longitude are sent. Turn it on by adding plain lines to .env (the
+server reads it with python-dotenv, like the other scripts):
+     WEATHER_LAT=40.71
+     WEATHER_LON=-74.00
+     WEATHER_UNITS=fahrenheit     # or celsius
 With those unset, no icons are shown. --demo shows fake weather.
 
 Settings (top of webapp/static/app.js): idle timeout, refresh interval,
