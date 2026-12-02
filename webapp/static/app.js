@@ -24,7 +24,7 @@ const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const state = {
-  view: null, byDay: new Map(), loaded: false, failing: false,
+  view: null, byDay: new Map(), weather: new Map(), loaded: false, failing: false,
   today: keyOf(new Date()), range: null, lastActive: Date.now(), modalKey: null,
 };
 
@@ -76,6 +76,41 @@ function ingest(events) {
 }
 const eventsOn = (k) => state.byDay.get(k) || [];
 
+// ------------------------------------------------------------------ weather
+// Icons are inline SVG (48x48 box). Forecast codes are WMO weather codes.
+const SUN = '<circle cx="24" cy="24" r="9" fill="#ffc933"/><g stroke="#ffc933" stroke-width="3.5" stroke-linecap="round">' +
+  [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<line x1="24" y1="6" x2="24" y2="10" transform="rotate(${a} 24 24)"/>`).join('') + '</g>';
+const CLOUD = '<path d="M14 35h20a7 7 0 0 0 .8-13.95A10 10 0 0 0 15.4 20.2 7.5 7.5 0 0 0 14 35z" fill="#dfe6f5" stroke="#9aa7c7" stroke-width="2" stroke-linejoin="round"/>';
+const cloud = (dy = 0) => `<g transform="translate(0 ${dy})">${CLOUD}</g>`;
+const drops = '<g stroke="#4da3f0" stroke-width="3.5" stroke-linecap="round"><line x1="19" y1="38" x2="17" y2="44"/><line x1="27" y1="38" x2="25" y2="44"/><line x1="35" y1="38" x2="33" y2="44"/></g>';
+const ICONS = {
+  sun: SUN,
+  partly: `<g transform="translate(-6 -7) scale(.7) translate(10 10)">${SUN}</g>${cloud(2)}`,
+  cloud: cloud(0),
+  rain: cloud(-4) + drops,
+  snow: cloud(-4) + '<g fill="#8fb8ee"><circle cx="19" cy="40" r="2.6"/><circle cx="27" cy="43" r="2.6"/><circle cx="35" cy="40" r="2.6"/></g>',
+  storm: cloud(-5) + '<polygon points="26,33 19,43 25,43 22,49 33,38 27,38 30,33" fill="#ffc933" stroke="#e0a800" stroke-width="1" stroke-linejoin="round"/>',
+};
+function weatherKind(code) {
+  if (code === 0) return 'sun';
+  if (code <= 2) return 'partly';
+  if (code === 3 || code === 45 || code === 48) return 'cloud';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'cloud';
+}
+const weatherIcon = (w) => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[weatherKind(w.code)]}</svg>`;
+async function loadWeather() {
+  try {
+    const r = await fetch('/api/weather', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    state.weather = new Map(Object.entries(j.days || {}));
+    if (state.loaded) render(false);
+  } catch (err) { /* keep whatever we had */ }
+}
+
 // -------------------------------------------------------------------- fetch
 async function fetchEvents(start, end) {
   const r = await fetch(`/api/events?start=${keyOf(start)}&end=${keyOf(end)}`, { cache: 'no-store' });
@@ -84,6 +119,7 @@ async function fetchEvents(start, end) {
 }
 async function refresh(quickFirst) {
   state.range = computeRange();
+  loadWeather();
   try {
     if (quickFirst) {  // show something fast, then fill in the rest of the year
       const t = startOfDay(new Date());
@@ -164,7 +200,8 @@ function renderMonth(v) {
       const d = addDays(state.range.start, w * 7 + i), k = keyOf(d);
       const list = eventsOn(k), shown = list.length > 3 ? 2 : list.length;
       const label = d.getDate() === 1 ? `${MONTHS[d.getMonth()].slice(0, 3)} 1` : d.getDate();
-      h += `<div class="cell${d.getMonth() % 2 ? ' alt' : ''}" data-k="${k}"><span class="dn${k === state.today ? ' today' : ''}">${label}</span>`;
+      const wx = state.weather.get(k);
+      h += `<div class="cell${d.getMonth() % 2 ? ' alt' : ''}" data-k="${k}"><div class="ch-head"><span class="dn${k === state.today ? ' today' : ''}">${label}</span>${wx ? `<span class="wx">${weatherIcon(wx)}</span>` : ''}</div>`;
       for (let j = 0; j < shown; j++) {
         const e = list[j];
         h += `<div class="chip" style="${paint(e)}">${e.allDay ? '' : `<b>${e.short}</b>`}${esc(e.title)}</div>`;
@@ -240,6 +277,8 @@ function closeModal() { state.modalKey = null; $('#modal').hidden = true; }
 function fillModal() {
   const d = parseKey(state.modalKey);
   $('#mtitle').textContent = `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  const wx = state.weather.get(state.modalKey);
+  $('#mwx').innerHTML = wx ? `${weatherIcon(wx)}<span>${wx.hi}° / ${wx.lo}°</span>` : '';
   $('#mbody').innerHTML = agendaRows(eventsOn(state.modalKey));
 }
 

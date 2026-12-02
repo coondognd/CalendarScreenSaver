@@ -10,11 +10,14 @@ Google calendars as get_calendar_events.py, using the same read-only token.
 API:  GET /api/events?start=YYYY-MM-DD&end=YYYY-MM-DD   (both inclusive, local dates)
 """
 import datetime
+import json
 import os
 import random
 import sys
 import threading
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -202,6 +205,54 @@ def fetch_demo(start, end):
                 add(t, "family", rnd.choice([9, 11, 14, 16]), rnd.choice([0, 30]), 30)
         day += datetime.timedelta(days=1)
     return out
+
+
+# --------------------------------------------------------------------- weather
+# Forecast from Open-Meteo (free, no API key). Set WEATHER_LAT / WEATHER_LON to
+# turn it on; only those coordinates are sent. WEATHER_UNITS: fahrenheit|celsius.
+WEATHER_LAT = os.environ.get("WEATHER_LAT")
+WEATHER_LON = os.environ.get("WEATHER_LON")
+WEATHER_UNITS = os.environ.get("WEATHER_UNITS", "fahrenheit")
+WEATHER_SECONDS = 1800
+_weather = {"at": 0, "days": None}
+_weather_lock = threading.Lock()
+
+
+def fetch_weather_live():
+    qs = urllib.parse.urlencode({
+        "latitude": WEATHER_LAT, "longitude": WEATHER_LON,
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+        "temperature_unit": WEATHER_UNITS, "timezone": "auto", "forecast_days": 10,
+    })
+    with urllib.request.urlopen(f"https://api.open-meteo.com/v1/forecast?{qs}", timeout=10) as r:
+        d = json.load(r)["daily"]
+    return {t: {"code": c, "hi": round(h), "lo": round(lo)}
+            for t, c, h, lo in zip(d["time"], d["weather_code"],
+                                   d["temperature_2m_max"], d["temperature_2m_min"])}
+
+
+def fetch_weather_demo():
+    codes = [0, 1, 3, 61, 2, 0, 63, 95, 71, 3]
+    today = datetime.date.today()
+    return {(today + datetime.timedelta(days=i)).isoformat():
+            {"code": codes[i], "hi": 44 - i, "lo": 30 - i} for i in range(10)}
+
+
+@app.get("/api/weather")
+def api_weather():
+    if not DEMO and not (WEATHER_LAT and WEATHER_LON):
+        return jsonify(configured=False, days={})
+    with _weather_lock:
+        if _weather["days"] is None or time.time() - _weather["at"] > WEATHER_SECONDS:
+            try:
+                _weather["days"] = fetch_weather_demo() if DEMO else fetch_weather_live()
+                _weather["at"] = time.time()
+            except Exception as ex:
+                print(f"weather failed: {ex}", file=sys.stderr)
+                if _weather["days"] is None:
+                    return jsonify(error="could not load weather"), 502
+                _weather["at"] = time.time() - WEATHER_SECONDS + 300  # retry in 5 min, serve stale
+        return jsonify(configured=True, days=_weather["days"])
 
 
 # ------------------------------------------------------------------------- API

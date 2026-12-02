@@ -30,6 +30,15 @@ get_calendar_events.py (read-only).
 ) Start the server at login, e.g. in the same autostart as the browser:
      cd ~/CalendarScreenSaver && ./calendar/bin/python webapp/app.py
 
+Weather icons: the month view shows a 10-day forecast icon on each day (and the
+high/low in the day popup). Data comes from Open-Meteo (free, no API key); only
+your latitude/longitude are sent. Turn it on by adding to .env (and export them
+in whatever starts the server):
+     export WEATHER_LAT=40.71
+     export WEATHER_LON=-74.00
+     export WEATHER_UNITS=fahrenheit     # or celsius
+With those unset, no icons are shown. --demo shows fake weather.
+
 Settings (top of webapp/static/app.js): idle timeout, refresh interval,
 dark-theme hours (9 pm - 6 am), evening switch to Tomorrow (6 pm), months of
 history/future. Test URLs: ?theme=dark  ?home=month
