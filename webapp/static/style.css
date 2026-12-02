@@ -1,0 +1,120 @@
+/* Designed for 1920x1080 at ~3 ft: 1rem = 16px there, and everything scales
+   with the viewport width so other resolutions keep the same proportions. */
+html { font-size: calc(100vw / 120); }
+
+/* Pastel theme. Each event sets --c (its calendar's Google color); the tinted
+   background and the readable text color are mixed from it per theme. */
+:root {
+  --bg: #fffaf4; --panel: #f6effa; --text: #3a3350; --muted: #6a6382; --line: #eadff0;
+  --btn: #ece6fb; --btn-on: #7b6ccf; --btn-on-text: #ffffff;
+  --alt: #f8f2fc; --today: #ffb4c6; --today-text: #5a1530; --scrim: rgba(58,51,80,.45);
+  --ev-bg-pct: 26%; --ev-bg-base: #ffffff; --ev-text-pct: 35%; --ev-text-base: #1e1a2e;
+}
+[data-theme="dark"] {
+  --bg: #1c1a26; --panel: #262336; --text: #f0ecfa; --muted: #b3acc8; --line: #38334a;
+  --btn: #2f2b42; --btn-on: #cdbff7; --btn-on-text: #1c1a26;
+  --alt: #211f2e; --today: #ffb4c6; --today-text: #3a1020; --scrim: rgba(10,8,18,.7);
+  --ev-bg-pct: 30%; --ev-bg-base: #1c1a26; --ev-text-pct: 40%; --ev-text-base: #ffffff;
+}
+.chip, .card, .row {
+  background: color-mix(in srgb, var(--c) var(--ev-bg-pct), var(--ev-bg-base));
+  color: color-mix(in srgb, var(--c) var(--ev-text-pct), var(--ev-text-base));
+  border-left: .45rem solid var(--c);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font: 400 1.6rem/1.25 system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-user-select: none; user-select: none;
+}
+button { font: inherit; color: inherit; }
+
+/* ---------------------------------------------------------------- header */
+header {
+  flex: 0 0 7rem; display: flex; align-items: center; gap: 2rem;
+  padding: 0 1.5rem; border-bottom: 1px solid var(--line);
+}
+#tabs { display: flex; gap: .9rem; }
+#tabs button {
+  height: 5.25rem; min-width: 11.5rem; padding: 0 1.6rem;
+  font-size: 2.1rem; font-weight: 600;
+  background: var(--btn); border: 0; border-radius: 2.6rem; cursor: pointer;
+}
+#tabs button:active { transform: scale(.97); }
+#tabs button.on { background: var(--btn-on); color: var(--btn-on-text); }
+#title { flex: 1; text-align: center; line-height: 1.15; min-width: 0; }
+#title b { display: block; font-size: 3.2rem; font-weight: 600; white-space: nowrap; }
+#title span { font-size: 1.7rem; color: var(--muted); }
+#clock { text-align: right; line-height: 1.15; min-width: 16rem; }
+#clock b { display: block; font-size: 2.8rem; font-weight: 600; }
+#clock span { display: block; font-size: 1.7rem; color: var(--muted); white-space: nowrap; }
+#clock span.err { color: #d93025; font-weight: 600; }
+[data-theme="dark"] #clock span.err { color: #f28b82; }
+
+#view { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.empty { margin: auto; font-size: 3rem; color: var(--muted); }
+
+/* ------------------------------------------------------------ month view */
+.dow { flex: 0 0 3rem; display: grid; grid-template-columns: repeat(7, 1fr);
+  align-items: center; text-align: center; font-size: 1.5rem; font-weight: 600;
+  color: var(--muted); border-bottom: 1px solid var(--line); }
+.scroller { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; }
+.scroller::-webkit-scrollbar { display: none; }
+.month { touch-action: pan-y; }
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); height: var(--rowh);
+  border-bottom: 1px solid var(--line); }
+.cell { border-right: 1px solid var(--line); padding: .35rem .4rem; overflow: hidden; cursor: pointer; }
+.cell:nth-child(7) { border-right: 0; }
+.cell.alt { background: var(--alt); }
+.cell:active { background: var(--btn); }
+.dn { display: inline-block; min-width: 2.6rem; height: 2.6rem; line-height: 2.6rem; padding: 0 .4rem;
+  text-align: center; font-size: 1.7rem; font-weight: 600; border-radius: 1.3rem; margin-bottom: .15rem; }
+.dn.today { background: var(--today); color: var(--today-text); }
+.chip { font-size: 1.7rem; line-height: 2.2rem; padding: 0 .5rem; margin-bottom: .25rem;
+  border-radius: .6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip b { font-weight: 700; margin-right: .35rem; }
+.more { font-size: 1.6rem; font-weight: 600; color: var(--muted); padding-left: .4rem; }
+
+/* ------------------------------------------------------------- week view */
+.week { display: flex; touch-action: pan-x pan-y; }
+.wcol { flex: 0 0 calc(100% / 5.5); min-height: 100%; border-right: 1px solid var(--line); padding: 0 .6rem 1rem; }
+.wcol.alt { background: var(--alt); }
+.wh { position: sticky; top: 0; z-index: 1; background: inherit; text-align: center;
+  padding: .7rem 0 .6rem; margin-bottom: .5rem; }
+.wcol { background: var(--bg); } .wcol.alt { background: var(--alt); }
+.wh small { display: block; font-size: 1.6rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.wh i { display: block; font-style: normal; font-size: 3.4rem; font-weight: 600;
+  width: 5rem; height: 5rem; line-height: 5rem; margin: .1rem auto 0; border-radius: 2.5rem; }
+.wh i.today { background: var(--today); color: var(--today-text); }
+.wh em { display: block; font-style: normal; font-size: 1.4rem; color: var(--muted); height: 1.8rem; }
+.card { border-radius: 1rem; padding: .6rem .8rem; margin-bottom: .7rem; }
+.card small { display: block; font-size: 1.45rem; font-weight: 600; opacity: .85; }
+.card span { display: block; font-size: 1.8rem; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------ today / tomorrow */
+.day { touch-action: pan-y; padding: 1.6rem 2.4rem; }
+.row { display: flex; align-items: center; gap: 2rem; padding: 1.1rem 1.6rem;
+  margin-bottom: 1rem; border-radius: 1.4rem; }
+.row .tm { flex: 0 0 17rem; font-size: 2.3rem; font-weight: 700; }
+.row .nm { font-size: 2.9rem; font-weight: 600; line-height: 1.15; }
+
+/* ----------------------------------------------------------------- modal */
+#modal { position: fixed; inset: 0; background: var(--scrim); display: flex;
+  align-items: center; justify-content: center; z-index: 10; animation: fade .15s ease-out; }
+#modal[hidden] { display: none; }
+#panel { width: 72rem; max-width: 92vw; max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 2rem; padding: 1.6rem 2rem 1.8rem;
+  animation: pop .18s ease-out; }
+#mhead { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.2rem; }
+#mhead b { flex: 1; font-size: 3.4rem; font-weight: 600; }
+#mclose { width: 6rem; height: 6rem; border-radius: 50%; border: 0; background: var(--btn);
+  font-size: 2.6rem; cursor: pointer; }
+#mclose:active { transform: scale(.95); }
+#mbody { overflow: auto; touch-action: pan-y; scrollbar-width: none; }
+#mbody .row .tm { flex-basis: 15rem; font-size: 2.1rem; }
+#mbody .row .nm { font-size: 2.6rem; }
+@keyframes fade { from { opacity: 0 } }
+@keyframes pop { from { transform: scale(.94); opacity: 0 } }

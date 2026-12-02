@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Family calendar</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <nav id="tabs">
+    <button data-view="today">Today</button>
+    <button data-view="tomorrow">Tomorrow</button>
+    <button data-view="week">Week</button>
+    <button data-view="month">Month</button>
+  </nav>
+  <div id="title"><b id="t1"></b><span id="t2"></span></div>
+  <div id="clock"><b id="c1"></b><span id="c2"></span></div>
+</header>
+<main id="view"></main>
+<div id="modal" hidden>
+  <div id="panel" role="dialog" aria-modal="true">
+    <div id="mhead"><b id="mtitle"></b><button id="mclose" aria-label="Close">&#10005;</button></div>
+    <div id="mbody"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

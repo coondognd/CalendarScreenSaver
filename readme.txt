@@ -15,3 +15,21 @@ Every day:
 
 TODO:
 - Support subfolders so we don't have to treat the Kevin and Amy folders separately
+
+Touch calendar UI (webapp/)
+---------------------------
+Replaces the calendar.google.com browser window. A small Flask app serves the
+page and a JSON API that reads the same calendars/token.json as
+get_calendar_events.py (read-only).
+
+) Install Flask in the same venv:  calendar/bin/pip install flask
+) Try it without Google:           calendar/bin/python webapp/app.py --demo
+) Run for real (needs token.json): calendar/bin/python webapp/app.py
+) Point the kiosk browser at it (instead of calendar.google.com):
+     chromium-browser --kiosk --noerrdialogs --disable-infobars http://localhost:8124
+) Start the server at login, e.g. in the same autostart as the browser:
+     cd ~/CalendarScreenSaver && ./calendar/bin/python webapp/app.py
+
+Settings (top of webapp/static/app.js): idle timeout, refresh interval,
+dark-theme hours (9 pm - 6 am), evening switch to Tomorrow (6 pm), months of
+history/future. Test URLs: ?theme=dark  ?home=month
