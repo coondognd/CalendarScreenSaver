@@ -240,12 +240,14 @@ def fetch_weather_demo():
 
 @app.get("/api/weather")
 def api_weather():
-    if not DEMO and not (WEATHER_LAT and WEATHER_LON):
+    configured = bool(WEATHER_LAT and WEATHER_LON)
+    if not DEMO and not configured:
         return jsonify(configured=False, days={})
     with _weather_lock:
         if _weather["days"] is None or time.time() - _weather["at"] > WEATHER_SECONDS:
             try:
-                _weather["days"] = fetch_weather_demo() if DEMO else fetch_weather_live()
+                # demo mode only fakes the weather when no coordinates are set
+                _weather["days"] = fetch_weather_live() if configured else fetch_weather_demo()
                 _weather["at"] = time.time()
             except Exception as ex:
                 print(f"weather failed: {ex}", file=sys.stderr)
