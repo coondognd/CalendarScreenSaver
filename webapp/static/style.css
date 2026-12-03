@@ -124,3 +124,24 @@ header {
 #mbody .row .nm { font-size: 2.6rem; }
 @keyframes fade { from { opacity: 0 } }
 @keyframes pop { from { transform: scale(.94); opacity: 0 } }
+
+/* -------------------------------------------------------------- slideshow */
+#slideshow-btn {
+  height: 5.25rem; padding: 0 1.8rem; font-size: 2.1rem; font-weight: 600;
+  background: var(--btn); border: 0; border-radius: 2.6rem; cursor: pointer; white-space: nowrap;
+}
+#slideshow-btn:active { transform: scale(.97); }
+
+/* Full-screen idle photo frame: black, each photo as large as fits, never stretched. */
+#slideshow { position: fixed; inset: 0; z-index: 100; background: #000; cursor: none;
+  touch-action: none; animation: fade .6s ease-out; }
+#slideshow[hidden] { display: none; }
+#slideshow .slide { position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; opacity: 0; transition: opacity 1s ease-in-out; }
+#slideshow .slide.on { opacity: 1; }
+/* Same look as the captions create_calendar_images.py used to draw onto the photos */
+#ss-events { position: absolute; top: 1.25rem; left: 1.25rem; max-width: calc(100% - 2.5rem);
+  padding: 1.25rem; background: rgba(0, 0, 0, .38); color: #fff; font-size: 2.25rem; line-height: 1.3;
+  text-shadow: 0 0 .4rem rgba(0, 0, 0, .8); }
+#ss-events[hidden] { display: none; }
+#ss-events div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
