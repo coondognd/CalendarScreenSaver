@@ -2,11 +2,12 @@
 
 A family photo frame and wall calendar for a Raspberry Pi with a touchscreen.
 
-- **While idle**, XScreenSaver shows a slideshow of selected photos with the day's
-  calendar events written on top.
-- **Tap the screen** and the screensaver stops, revealing a full-screen, touch-friendly
+- **While idle** (2 minutes untouched), the calendar page turns into a photo slideshow
+  on a black background, with the day's calendar events overlaid at the top left.
+- **Tap the screen** and the slideshow closes, revealing a full-screen, touch-friendly
   calendar (Today / Tomorrow / Week / Month views with weather icons) served by a
-  small Flask app on the Pi itself.
+  small Flask app on the Pi itself. A **Slideshow** button at the top right starts the
+  slideshow without waiting.
 
 It was built and tested on a **Raspberry Pi 4 Model B** running **Raspberry Pi OS
 Bookworm (64-bit, with desktop)** and a 15.6" 1920x1080 USB touchscreen (ILITEK
@@ -18,16 +19,15 @@ touch controller, which needs no driver). It should also work on a Pi 5.
 Dropbox ──(cron, dropbox_uploader)──► ~/Pictures/Dropbox ──► all_images/
 Google Calendar ──(cron, get_calendar_events.py)──► events.txt, events.json
 all_images/ ──(metadata_builder.py, image_selector.py)──► raw_images/   (≈40 photos)
-raw_images/ + events.txt ──(create_calendar_images.py)──► cooked_images/ (photo + event text)
-cooked_images/ ──► XScreenSaver "GL SlideShow" ──► screen
 Chromium (fullscreen) ──► http://localhost:8124 ──► webapp/ (Flask) ──► Google Calendar API + Open-Meteo
+                                                         └──► raw_images/ (slideshow photos)
 ```
 
 | Path | What it is |
 | --- | --- |
 | `get_calendar_events.py` | Reads the calendars listed in `CALENDARS` and writes `events.txt` (today or tomorrow) and `events.json`. Also the source of truth for which calendars the web app shows. |
 | `metadata_builder.py`, `image_selector.py` | Index `all_images/` by each photo's EXIF date taken, then pick about 40 photos (favoring this time of year) into `raw_images/`. |
-| `create_calendar_images.py` | Draws the day's events onto each photo, producing `cooked_images/`. |
+| `create_calendar_images.py` | Older approach: drew the day's events onto each photo (`cooked_images/`) for XScreenSaver. No longer needed now that the web app shows the slideshow itself. |
 | `webapp/` | The touch calendar (see [Touch calendar UI](#10-touch-calendar-ui)). |
 | `admin/` | Optional photo-deletion web tool on port 8123 (see [Photo admin](#12-photo-admin-optional)). |
 | `screensaver.py`, `create_dayplanner_image.py` | Older pygame-based alternatives. Not used by the current setup. |
@@ -59,7 +59,7 @@ hard-coded).
 
 ### 2. Switch from Wayland to X11
 
-XScreenSaver and the `pygame` code only work on an X11 desktop, and Bookworm defaults
+`unclutter`, `onboard` and the `pygame` code work best on an X11 desktop, and Bookworm defaults
 to Wayland (labwc).
 
 ```bash
@@ -84,16 +84,12 @@ echo $XDG_SESSION_TYPE      # should print: x11
 
 ```bash
 sudo apt install -y git python3-venv \
-    xscreensaver xscreensaver-gl libgl1-mesa-dri \
     onboard unclutter \
     fonts-freefont-ttf fonts-dejavu-core
 ```
 
 | Package | Why |
 | --- | --- |
-| `xscreensaver` | Runs the idle slideshow and handles "tap to wake". |
-| `xscreensaver-gl` | The OpenGL screensavers, including **GL SlideShow** (`glslideshow`), which is the photo slideshow used here. |
-| `libgl1-mesa-dri` | The Mesa OpenGL drivers those GL savers need. |
 | `onboard` | On-screen keyboard, for typing on the touchscreen (Wi-Fi passwords, signing in to a site). |
 | `unclutter` | Hides the mouse pointer when it isn't moving. |
 | `fonts-freefont-ttf` | `FreeSans`, the font used to draw events onto photos (`FONT_FILE` default). |
@@ -190,34 +186,29 @@ Dropbox folder `/Photos/Frame` to `~/Pictures/Dropbox/`.
 30 4 * * * cp -n ~/Pictures/Dropbox/Frame/PersonA/* ~/CalendarScreenSaver/all_images/PersonA/
 30 4 * * * cp -n ~/Pictures/Dropbox/Frame/PersonB/* ~/CalendarScreenSaver/all_images/PersonB/
 
-# Events -> index photos -> pick photos -> draw events on them
+# Events -> index photos -> pick today's photos into raw_images (the slideshow shows them)
 35 4 * * * cd ~/CalendarScreenSaver && . ./.env && ./calendar/bin/python ./get_calendar_events.py
 37 4 * * * cd ~/CalendarScreenSaver && . ./.env && ./calendar/bin/python ./metadata_builder.py
 39 4 * * * cd ~/CalendarScreenSaver && . ./.env && ./calendar/bin/python ./image_selector.py
-41 4 * * * cd ~/CalendarScreenSaver && . ./.env && ./calendar/bin/python ./create_calendar_images.py
-
-# After 6 pm the photo captions switch from "Today" to "Tomorrow"
-0  18 * * * cd ~/CalendarScreenSaver && . ./.env && ./calendar/bin/python ./get_calendar_events.py
-3  18 * * * cd ~/CalendarScreenSaver && . ./.env && ./calendar/bin/python ./create_calendar_images.py
 ```
 
-Run the four scripts once by hand (in that order) so the slideshow has photos on day one.
+Run `metadata_builder.py` and `image_selector.py` once by hand (in that order) so the
+slideshow has photos on day one. The slideshow reads the calendar itself, so
+`create_calendar_images.py` and the 6 pm cron lines it needed are no longer used.
 
-### 9. Configure XScreenSaver
+### 9. Photo slideshow
 
-Open the settings from the desktop (**Preferences → Screensaver**) or run
-`xscreensaver-settings`, and set:
+There is nothing to configure: the web app (step 10) is also the screensaver. After
+2 minutes without a touch it covers the calendar with a black screen and shows photos
+from `raw_images/` (or `RAW_DIR` in `.env`), each as large as fits without changing its
+shape, a new random one every 15 seconds. The list of photos is re-read every
+30 minutes, so the nightly `image_selector.py` run is picked up on its own. The
+day's events (tomorrow's after 6 pm) are overlaid at the top left; with no events there
+is no caption. A tap anywhere closes the slideshow. The **Slideshow** button at the top
+right starts it immediately.
 
-- **Mode:** *Only One Screen Saver*, and pick **GL SlideShow** in the list.
-- **Blank After:** 5 minutes. **Lock Screen:** off.
-- **Advanced → Image Manipulation:** turn **off** *Grab desktop images*, turn **on**
-  *Choose random image*, and set the folder to `~/CalendarScreenSaver/cooked_images/`.
-- Optional: in GL SlideShow's **Settings**, a gentle look is *duration 16*, *zoom 95*, *pan 16*.
-- **Power management:** leave off (the display sleep schedule in step 13 is optional).
-
-These land in `~/.xscreensaver`. XScreenSaver itself is started at login by the
-autostart file in step 11, and a touch on the screen dismisses the slideshow, revealing
-the browser underneath. No extra code is involved.
+If you used the older XScreenSaver setup, remove `@xscreensaver -no-splash` from the
+autostart file in step 11 so the two don't compete.
 
 ### 10. Touch calendar UI
 
@@ -258,11 +249,13 @@ those unset, no icons are shown.
 
 **Tuning:** the `CFG` block at the top of `webapp/static/app.js` holds the idle timeout,
 refresh interval, dark-theme hours, when the home view switches to Tomorrow (6 pm),
-how many months back and forward to load, how many weeks the month view shows, and how
-many events a day shows before "+N more". Colors live at the top of
-`webapp/static/style.css`. Test URLs: `?theme=dark`, `?home=month`.
+how many months back and forward to load, how many weeks the month view shows, how
+many events a day shows before "+N more", and the slideshow's idle delay, seconds per
+photo and photo-list refresh. Colors live at the top of `webapp/static/style.css`.
+Test URLs: `?theme=dark`, `?home=month`, `?idle=10` (slideshow after 10 s idle),
+`?slide=5` (5 s per photo).
 
-### 11. Kiosk autostart: browser, pointer, keyboard, screensaver
+### 11. Kiosk autostart: browser, pointer, keyboard
 
 On the X11 desktop, `lxsession` runs the commands in an autostart file at login. Create a
 per-user copy (it **replaces** the system one at `/etc/xdg/lxsession/LXDE-pi/autostart`,
@@ -276,20 +269,18 @@ nano ~/.config/lxsession/LXDE-pi/autostart
 ```
 @lxpanel --profile LXDE-pi
 @pcmanfm --desktop --profile LXDE-pi
-@xscreensaver -no-splash
 
 @unclutter -idle 0.01
 @chromium-browser --start-fullscreen --noerrdialogs --disable-session-crashed-bubble http://localhost:8124
 @/usr/bin/onboard
 ```
 
-What each line does: `@xscreensaver` starts the idle slideshow; `@unclutter -idle 0.01`
-hides the mouse pointer almost immediately; the Chromium line opens the calendar
+What each line does: `@unclutter -idle 0.01` hides the mouse pointer almost immediately; the Chromium line opens the calendar
 fullscreen (the two flags stop its "restore pages?" bubble after a power cut); and
 `@/usr/bin/onboard` starts the on-screen keyboard.
 
-Reboot to try it. After a restart the Pi should come up in the photo frame and, on a tap,
-show the calendar.
+Reboot to try it. After a restart the Pi should come up on the calendar and, after
+2 minutes untouched, turn into the photo frame.
 
 ### 12. Photo admin (optional)
 
@@ -323,7 +314,7 @@ It has no login, so keep it on your home network only.
 ### 13. Display sleep schedule (optional)
 
 To turn the screen off overnight, add cron lines like these (weekdays and weekends can
-differ). XScreenSaver's own power management is left off:
+differ):
 
 ```cron
 0 6,15 * * 1-5  DISPLAY=':0.0' xset dpms force on
@@ -346,7 +337,6 @@ Reload the page in Chromium (or reboot) to pick up front-end changes.
 **Useful commands on the Pi**
 
 ```bash
-xscreensaver-command -deactivate        # wake the screen like a tap (use -activate to start it)
 DISPLAY=:0 scrot /tmp/shot.png          # screenshot of the kiosk screen
 systemctl --user restart calendar-ui    # restart the calendar server
 ```
@@ -357,10 +347,11 @@ systemctl --user restart calendar-ui    # restart the calendar server
   probably still in *Testing*; publish it (step 5) and re-authorize to get a new `token.json`.
 - *`sudo` prints "unable to resolve host":* `/etc/hosts` lacks the Pi's hostname. Add
   `127.0.1.1  <hostname>` (the contents of `/etc/hostname`).
-- *Photos show but with no event text:* run `get_calendar_events.py`, then
-  `create_calendar_images.py`, and check `events.txt`.
-- *Slideshow doesn't start:* confirm `xscreensaver-gl` is installed, the session is X11,
-  and the **GL SlideShow** mode and image folder are set (step 9).
+- *Slideshow shows no event text:* the caption only appears when the day has events;
+  check the calendar view for that day.
+- *Slideshow doesn't start (button says "No photos"):* check that `raw_images/` (or
+  `RAW_DIR`) has photos (`curl -s localhost:8124/api/photos`), and run
+  `image_selector.py` if it is empty.
 
 ## TODO
 

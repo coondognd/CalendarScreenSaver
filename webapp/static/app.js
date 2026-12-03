@@ -12,9 +12,16 @@ const CFG = {
   monthRows: 4,               // weeks visible at once in Month view (fewer = taller days)
   maxChips: 4,                // events shown per day before "+N more"
   homeView: null,             // null = Today (Tomorrow in the evening); or force a view name
+  slideshowIdleMs: 2 * 60 * 1000,  // untouched this long -> photo slideshow
+  slideMs: 15 * 1000,         // time per photo
+  photoListMs: 30 * 60 * 1000, // re-read the photo list this often
+  slideEvents: 12,            // most event lines shown over a photo before "+N more"
 };
 const MONTH_ROWS = CFG.monthRows, MAX_CHIPS = CFG.maxChips;
 const params = new URLSearchParams(location.search);
+// ?slideshow=1 starts the slideshow right away; ?idle=10 makes it start after 10 s (for testing)
+if (params.get('idle')) CFG.slideshowIdleMs = Number(params.get('idle')) * 1000;
+if (params.get('slide')) CFG.slideMs = Number(params.get('slide')) * 1000;
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -136,6 +143,7 @@ async function refresh(quickFirst) {
   }
   render(!state.loaded);
   updateClock();
+  if (slide.active) showEventOverlay();
 }
 
 // ------------------------------------------------------------------- render
@@ -309,6 +317,104 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener(n, () => { state.lastActive = Date.now(); }, { passive: true, capture: true }));
 window.addEventListener('resize', () => render(false));
 
+// ---------------------------------------------------------------- slideshow
+// Idle photo frame: photos from the server's raw_images folder on black, with the
+// day's events (tomorrow's after 6 pm) overlaid at the top left. A tap closes it.
+const slide = { active: false, photos: [], deck: [], last: null, front: 0, timer: null, token: 0 };
+const ssEl = $('#slideshow'), ssLayers = ssEl.querySelectorAll('.slide'), ssEvents = $('#ss-events');
+
+async function loadPhotos() {
+  try {
+    const r = await fetch('/api/photos', { cache: 'no-store' });
+    if (!r.ok) return;
+    const names = (await r.json()).photos || [];
+    const have = new Set(names);
+    slide.photos = names;
+    slide.deck = slide.deck.filter((n) => have.has(n));   // drop photos that are gone
+  } catch (err) { /* keep the list we had */ }
+}
+
+// Random order without repeats until every photo has been shown once
+function nextPhoto() {
+  if (!slide.deck.length) {
+    slide.deck = slide.photos.slice();
+    for (let i = slide.deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [slide.deck[i], slide.deck[j]] = [slide.deck[j], slide.deck[i]];
+    }
+    if (slide.deck.length > 1 && slide.deck[slide.deck.length - 1] === slide.last) slide.deck.unshift(slide.deck.pop());
+  }
+  return slide.deck.pop();
+}
+
+const cleanTitle = (t) => {
+  t = t.replace('SCHOOLS CLOSED', 'Schools Closed').replace('HOLIDAY RECESS', 'Holiday Recess');
+  return t.length > 40 ? t.slice(0, 40) + '...' : t;
+};
+function showEventOverlay() {
+  const tomorrow = new Date().getHours() >= CFG.eveningStart;
+  const list = eventsOn(keyOf(addDays(startOfDay(new Date()), tomorrow ? 1 : 0)));
+  if (!state.loaded || !list.length) { ssEvents.hidden = true; return; }   // no events, no caption
+  const lines = list.map((e) => (e.allDay ? '' : `(${longTime(new Date(e.sort))}) `) + cleanTitle(e.title));
+  if (lines.length > CFG.slideEvents) {
+    const extra = lines.length - (CFG.slideEvents - 1);
+    lines.length = CFG.slideEvents - 1; lines.push(`+${extra} more`);
+  }
+  ssEvents.innerHTML = [tomorrow ? 'Tomorrow:' : 'Today:', ...lines].map((l) => `<div>${esc(l)}</div>`).join('');
+  ssEvents.hidden = false;
+}
+
+function advanceSlide() {
+  clearTimeout(slide.timer);
+  if (!slide.active) return;
+  const again = (ms) => { slide.timer = setTimeout(advanceSlide, ms); };
+  if (!slide.photos.length) { loadPhotos().then(() => again(CFG.slideMs)); return; }
+  const name = nextPhoto(), token = ++slide.token;
+  const img = new Image();
+  img.onload = () => {
+    if (!slide.active || token !== slide.token) return;
+    slide.last = name;
+    const back = ssLayers[1 - slide.front];
+    back.src = img.src;
+    back.classList.add('on'); ssLayers[slide.front].classList.remove('on');
+    slide.front = 1 - slide.front;
+    showEventOverlay();
+    again(CFG.slideMs);
+  };
+  img.onerror = () => { if (slide.active && token === slide.token) again(1000); };  // skip a bad file quickly
+  img.src = `/photos/${encodeURIComponent(name)}`;
+}
+
+async function startSlideshow(manual) {
+  if (slide.active) return;
+  if (!slide.photos.length) await loadPhotos();
+  if (slide.active) return;
+  if (!slide.photos.length) {          // nothing to show: no black screen
+    slide.retryAt = Date.now() + 60000;  // idle trigger: look again in a minute
+    if (manual === true) {
+      const b = $('#slideshow-btn'); b.textContent = 'No photos';
+      setTimeout(() => { b.textContent = 'Slideshow'; }, 2500);
+    }
+    return;
+  }
+  slide.active = true; slide.last = null;
+  ssLayers.forEach((l) => l.classList.remove('on'));
+  showEventOverlay();
+  ssEl.hidden = false;
+  advanceSlide();
+}
+function stopSlideshow() {
+  if (!slide.active) return;
+  slide.active = false; slide.token++; clearTimeout(slide.timer);
+  ssEl.hidden = true;
+  ssLayers.forEach((l) => { l.classList.remove('on'); l.removeAttribute('src'); });
+}
+
+// click (not pointerdown) so the tap that closes it can't also land on the calendar underneath
+ssEl.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); stopSlideshow(); });
+document.addEventListener('keydown', () => stopSlideshow());
+$('#slideshow-btn').addEventListener('click', () => startSlideshow(true));
+
 // --------------------------------------------------------- clock / theme / idle
 function applyTheme() {
   let night = new Date().getHours() >= CFG.nightStart || new Date().getHours() < CFG.nightEnd;
@@ -343,4 +449,9 @@ refresh(true);
 let retry = setInterval(() => { if (state.loaded) clearInterval(retry); else refresh(true); }, 5000);
 setInterval(() => refresh(false), CFG.refreshMs);
 setInterval(tick, 10000);
+loadPhotos();
+setInterval(loadPhotos, CFG.photoListMs);
+setInterval(() => {   // checked every second so the slideshow starts close to the idle limit
+  if (!slide.active && Date.now() - state.lastActive > CFG.slideshowIdleMs && Date.now() >= (slide.retryAt || 0)) startSlideshow();
+}, 1000);
 })();

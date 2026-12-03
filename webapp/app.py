@@ -51,6 +51,30 @@ _meta = {"at": 0, "calendars": {}, "event_colors": {}}
 _cache = {}
 
 
+# ---------------------------------------------------------------------- photos
+# The idle slideshow shows whatever image_selector.py put in RAW_DIR (the same
+# variable the other scripts use; a relative path is relative to the project).
+PHOTO_DIR = Path(os.environ.get("RAW_DIR", "raw_images")).expanduser()
+if not PHOTO_DIR.is_absolute():
+    PHOTO_DIR = ROOT / PHOTO_DIR
+PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
+
+
+@app.get("/api/photos")
+def api_photos():
+    try:
+        names = sorted(p.name for p in PHOTO_DIR.iterdir()
+                       if p.is_file() and p.suffix.lower() in PHOTO_EXTS)
+    except OSError:
+        names = []
+    return no_cache(jsonify(photos=names))
+
+
+@app.get("/photos/<path:name>")
+def photo_file(name):
+    return no_cache(send_from_directory(PHOTO_DIR, name))
+
+
 # ---------------------------------------------------------------- static files
 @app.get("/")
 def index():
