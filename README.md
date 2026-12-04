@@ -269,13 +269,18 @@ nano ~/.config/lxsession/LXDE-pi/autostart
 ```
 @lxpanel --profile LXDE-pi
 @pcmanfm --desktop --profile LXDE-pi
+@xset s off
+@xset dpms 0 0 0
 
 @unclutter -idle 0.01
 @chromium-browser --start-fullscreen --noerrdialogs --disable-session-crashed-bubble http://localhost:8124
 @/usr/bin/onboard
 ```
 
-What each line does: `@unclutter -idle 0.01` hides the mouse pointer almost immediately; the Chromium line opens the calendar
+What each line does: `@xset s off` and `@xset dpms 0 0 0` stop the X server from blanking
+the screen after a period without touches (the scheduled on/off times in step 13 still
+work, since DPMS stays enabled); `@unclutter -idle 0.01` hides the mouse pointer almost
+immediately; the Chromium line opens the calendar
 fullscreen (the two flags stop its "restore pages?" bubble after a power cut); and
 `@/usr/bin/onboard` starts the on-screen keyboard.
 
@@ -347,6 +352,9 @@ systemctl --user restart calendar-ui    # restart the calendar server
   probably still in *Testing*; publish it (step 5) and re-authorize to get a new `token.json`.
 - *`sudo` prints "unable to resolve host":* `/etc/hosts` lacks the Pi's hostname. Add
   `127.0.1.1  <hostname>` (the contents of `/etc/hostname`).
+- *The screen turns off after a couple of hours of no touches:* the X server's power
+  management is active. Check `DISPLAY=:0 xset q`; run `xset s off; xset dpms 0 0 0` and
+  make sure those lines are in the autostart file (step 11).
 - *Slideshow shows no event text:* the caption only appears when the day has events;
   check the calendar view for that day.
 - *Slideshow doesn't start (button says "No photos"):* check that `raw_images/` (or
